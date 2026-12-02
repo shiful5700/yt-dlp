@@ -6,9 +6,11 @@ import yt_dlp
 
 app = FastAPI()
 
+COOKIE_PATH = "/etc/secrets/cookies.txt"
+
 @app.get("/")
 def health_check():
-    return {"status": "yt-dlp service running"}
+    return {"status": "yt-dlp service running", "cookies_loaded": os.path.exists(COOKIE_PATH)}
 
 @app.get("/download")
 def download_video(url: str, background_tasks: BackgroundTasks):
@@ -21,12 +23,15 @@ def download_video(url: str, background_tasks: BackgroundTasks):
         "quiet": True,
     }
     
+    # Render Secret File থাকলে সেটি ব্যবহার করবে
+    if os.path.exists(COOKIE_PATH):
+        ydl_opts["cookiefile"] = COOKIE_PATH
+    
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=True)
             filename = ydl.prepare_filename(info)
             
-        # ডাউনলোড শেষ হলে সার্ভার থেকে টেম্পোরারি ফাইল মুছে ফেলার ব্যবস্থা
         background_tasks.add_task(os.remove, filename)
         
         return FileResponse(
