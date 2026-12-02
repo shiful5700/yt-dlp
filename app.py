@@ -1,5 +1,6 @@
 import os
-from fastapi import FastAPI, HTTPException
+import tempfile
+from fastapi import FastAPI, HTTPException, BackgroundTasks
 from fastapi.responses import FileResponse
 import yt_dlp
 
@@ -9,12 +10,29 @@ app = FastAPI()
 def health_check():
     return {"status": "yt-dlp service running"}
 
-@app.get("/info")
-def get_info(url: str):
-    ydl_opts = {"quiet": True, "no_warnings": True}
+@app.get("/download")
+def download_video(url: str, background_tasks: BackgroundTasks):
+    temp_dir = tempfile.mkdtemp()
+    output_template = os.path.join(temp_dir, "%(title)s.%(ext)s")
+    
+    ydl_opts = {
+        "format": "best[ext=mp4]/best",
+        "outtmpl": output_template,
+        "quiet": True,
+    }
+    
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=False)
-            return {"title": info.get("title"), "duration": info.get("duration")}
+            info = ydl.extract_info(url, download=True)
+            filename = ydl.prepare_filename(info)
+            
+        # ডাউনলোড শেষ হলে সার্ভার থেকে টেম্পোরারি ফাইল মুছে ফেলার ব্যবস্থা
+        background_tasks.add_task(os.remove, filename)
+        
+        return FileResponse(
+            path=filename,
+            filename=os.path.basename(filename),
+            media_type="video/mp4"
+        )
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
