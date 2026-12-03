@@ -6,11 +6,14 @@ import yt_dlp
 
 app = FastAPI()
 
-COOKIE_PATH = "/etc/secrets/cookies.txt"
+PROXY_URL = os.environ.get("PROXY_URL")
 
 @app.get("/")
 def health_check():
-    return {"status": "yt-dlp service running", "cookies_loaded": os.path.exists(COOKIE_PATH)}
+    return {
+        "status": "yt-dlp service running",
+        "proxy_configured": bool(PROXY_URL)
+    }
 
 @app.get("/download")
 def download_video(url: str, background_tasks: BackgroundTasks):
@@ -20,12 +23,11 @@ def download_video(url: str, background_tasks: BackgroundTasks):
     ydl_opts = {
         "format": "best[ext=mp4]/best",
         "outtmpl": output_template,
-        "quiet": True,
+        "quiet": False,
     }
     
-    # Render Secret File থাকলে সেটি ব্যবহার করবে
-    if os.path.exists(COOKIE_PATH):
-        ydl_opts["cookiefile"] = COOKIE_PATH
+    if PROXY_URL:
+        ydl_opts["proxy"] = PROXY_URL
     
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
