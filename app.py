@@ -24,10 +24,18 @@ def download_video(url: str, background_tasks: BackgroundTasks):
         "format": "best[ext=mp4]/best",
         "outtmpl": output_template,
         "quiet": False,
+        "extractor_args": {
+            "youtube": {
+                "player_client": ["android", "ios", "tv_embedded"]
+            }
+        }
     }
     
     if PROXY_URL:
         ydl_opts["proxy"] = PROXY_URL
+        
+    if os.path.exists("cookies.txt"):
+        ydl_opts["cookiefile"] = "cookies.txt"
     
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
